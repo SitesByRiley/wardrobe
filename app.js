@@ -1,8 +1,9 @@
 import { TYPES, STYLES, OCCASIONS, WARMTH, FAMILIES, hasWarmth, impliedPattern, label, guessFamily, displayName, validateItem } from './model.js';
-import { allItems, saveItem, saveItems, deleteItem } from './db.js';
+import { allItems, saveItem, deleteItem, allOutfits, importAll } from './db.js';
+import { $, el, dot, chip, picture, flash } from './ui.js';
+import { refreshToday } from './today.js';
 import { makeBackup, readBackup, newerThan } from './backup.js';
 
-const $ = (id) => document.getElementById(id);
 const MAX_PHOTO = 800;
 
 let items = [];
@@ -11,42 +12,10 @@ let draft = null;
 let busy = false;
 let photoJob = 0;
 
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
-const dot = (hex) => {
-  const d = el('span', { className: 'dot' });
-  d.style.background = hex;
-  return d;
-};
-
-function chip(text, pressed, onClick, swatch) {
-  const b = el('button', { type: 'button', className: 'chip', onclick: onClick });
-  b.setAttribute('aria-pressed', pressed);
-  if (swatch) b.append(dot(swatch));
-  b.append(text);
-  return b;
-}
-
-let flashTimer;
-function flash(text) {
-  const node = $('flash');
-  // An open dialog covers the page, so the message has to live inside it.
-  (document.querySelector('dialog[open]') ?? document.body).append(node);
-  node.hidden = true;
-  void node.offsetWidth; // restarts the animation on back-to-back saves
-  node.textContent = `\u2713 ${text}`;
-  node.hidden = false;
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { node.hidden = true; }, 1400);
-}
-
 // ---------- Wardrobe ----------
 
 function render() {
+  refreshToday(items).catch(() => { $('reason').textContent = 'Could not load saved outfits.'; });
   const families = Object.keys(FAMILIES).filter((f) => items.some((i) => i.family === f || i.family2 === f));
   if (filter.family && !families.includes(filter.family)) filter.family = null;
 
@@ -67,19 +36,12 @@ function render() {
     : `${shown.length} of ${items.length} item${items.length === 1 ? '' : 's'}`;
 
   $('grid').replaceChildren(...shown.map((item) => {
-    let picture;
-    if (item.photo) {
-      picture = el('img', { src: item.photo, alt: '' });
-    } else {
-      picture = el('span', { className: 'noPhoto' });
-      picture.style.background = item.color;
-    }
     const text = displayName(item) + (item.available ? '' : ' (unavailable)');
     return el('button', {
       type: 'button',
       className: `card${item.available ? '' : ' unavailable'}`,
       onclick: () => openEditor(item),
-    }, picture, el('span', { className: 'info' }, dot(item.color), el('span', { textContent: text })));
+    }, picture(item), el('span', { className: 'info' }, dot(item.color), el('span', { textContent: text })));
   }));
 }
 
@@ -301,13 +263,25 @@ function showLastBackup() {
     ? `Last export: ${new Date(when).toLocaleDateString('en-AU')}` : 'No export recorded yet.';
 }
 
-$('backupBtn').onclick = () => { $('backupError').textContent = ''; showLastBackup(); $('backup').showModal(); };
+$('backupBtn').onclick = async () => {
+  $('backupError').textContent = '';
+  showLastBackup();
+  $('exportBtn').disabled = true;
+  $('backup').showModal();
+  try {
+    backupText = makeBackup(items, await allOutfits());
+    $('exportBtn').disabled = false;
+  } catch { $('backupError').textContent = 'Could not read your data.'; }
+};
+
+// Prepared when the dialog opens: sharing must start straight from the tap.
+let backupText = '';
 
 $('exportBtn').onclick = async () => {
   $('backupError').textContent = '';
   if (!items.length) { $('backupError').textContent = 'Nothing to export yet.'; return; }
   const day = new Date().toLocaleDateString('en-CA');
-  const file = new File([makeBackup(items)], `wardrobe-${day}.json`, { type: 'application/json' });
+  const file = new File([backupText], `wardrobe-${day}.json`, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file] });
@@ -328,8 +302,13 @@ $('importInput').onchange = async (event) => {
   if (!file) return;
   $('backupError').textContent = '';
   try {
-    const changes = newerThan(readBackup(await file.text()), await allItems());
-    await saveItems(changes);
+    const incoming = readBackup(await file.text());
+    const existing = await allItems();
+    const changes = newerThan(incoming.items, existing);
+    const ids = new Set([...existing, ...changes].map((i) => i.id));
+    const have = new Set((await allOutfits()).map((o) => o.id));
+    const outfits = incoming.outfits.filter((o) => !have.has(o.id) && [o.top, o.bottom, o.shoes].every((id) => ids.has(id)));
+    await importAll(changes, outfits);
     items = await allItems();
     render();
     $('backup').close();
@@ -340,6 +319,20 @@ $('importInput').onchange = async (event) => {
     event.target.value = '';
   }
 };
+
+// ---------- Tabs ----------
+
+function showTab(name) {
+  for (const tab of ['today', 'wardrobe']) {
+    $(`${tab}View`).hidden = tab !== name;
+    $(`${tab}Tab`).setAttribute('aria-pressed', tab === name);
+  }
+  $('addBtn').hidden = name !== 'wardrobe';
+  $('title').textContent = name === 'today' ? 'Today' : 'Wardrobe';
+  scrollTo({ top: 0 });
+}
+$('todayTab').onclick = () => showTab('today');
+$('wardrobeTab').onclick = () => showTab('wardrobe');
 
 // ---------- Start ----------
 
@@ -354,8 +347,9 @@ try {
   items = await allItems();
   render();
 } catch {
-  $('count').textContent = 'Could not open storage. Private browsing can cause this.';
+  $('count').textContent = 'Could not open storage. Close other copies of the app and reopen. Private browsing can also cause this.';
   $('addBtn').disabled = true;
+  showTab('wardrobe');
 }
 
 navigator.storage?.persist?.().catch(() => {});

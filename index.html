@@ -12,18 +12,32 @@
 </head>
 <body>
 <header>
-  <h1>Wardrobe</h1>
+  <h1 id="title">Today</h1>
   <button id="backupBtn" type="button">Backup</button>
 </header>
 
-<main>
+<main id="todayView">
+  <div id="todayOccasions" class="chips" aria-label="Occasion"></div>
+  <div id="outfit"></div>
+  <p id="reason" class="muted" aria-live="polite"></p>
+  <button type="button" id="generateBtn" class="wide primary">Generate</button>
+  <button type="button" id="saveOutfitBtn" class="wide" hidden>Save outfit</button>
+  <h2 id="savedTitle" class="savedTitle" hidden>Saved outfits</h2>
+  <div id="saved"></div>
+</main>
+
+<main id="wardrobeView" hidden>
   <div id="typeFilters" class="chips" aria-label="Filter by type"></div>
   <div id="colourFilters" class="chips" aria-label="Filter by colour"></div>
   <p id="count" class="muted"></p>
   <div id="grid" class="grid"></div>
 </main>
 
-<button id="addBtn" class="fab" type="button">Add item</button>
+<button id="addBtn" class="fab" type="button" hidden>Add item</button>
+<nav>
+  <button type="button" id="todayTab" class="chip" aria-pressed="true">Today</button>
+  <button type="button" id="wardrobeTab" class="chip" aria-pressed="false">Wardrobe</button>
+</nav>
 <div id="flash" role="status" hidden></div>
 
 <dialog id="editor">

@@ -1,9 +1,9 @@
-import { validateItem } from './model.js';
+import { validateItem, validateOutfit } from './model.js';
 
 const APP = 'riley-wardrobe';
 
-export function makeBackup(items) {
-  return JSON.stringify({ app: APP, version: 1, exportedAt: new Date().toISOString(), items });
+export function makeBackup(items, outfits) {
+  return JSON.stringify({ app: APP, version: 1, exportedAt: new Date().toISOString(), items, outfits });
 }
 
 // Validates the whole file before anything is written.
@@ -13,7 +13,9 @@ export function readBackup(text) {
   if (data?.app !== APP || data.version !== 1 || !Array.isArray(data.items)) {
     throw new Error('That is not a wardrobe backup this version can read.');
   }
-  return data.items.map(validateItem);
+  const outfits = data.outfits ?? []; // older backups have none
+  if (!Array.isArray(outfits)) throw new Error('The saved outfits in that file are damaged.');
+  return { items: data.items.map(validateItem), outfits: outfits.map(validateOutfit) };
 }
 
 export function newerThan(incoming, existing) {

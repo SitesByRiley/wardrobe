@@ -15,4 +15,4 @@ Your clothes and photos stay on the phone. They are not uploaded to the host.
 Changing the URL gives you an empty app, so export a backup first.
 
 ## Next
-Outfit generator (occasion and colour rules), wear log, weather, planner and stats.
+Wear log and recently worn rule, weather and outer layers, planner and stats.

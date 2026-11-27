@@ -96,3 +96,13 @@ export function validateItem(raw) {
     createdAt: raw.createdAt, updatedAt: raw.updatedAt,
   };
 }
+
+export function validateOutfit(raw) {
+  const text = (v) => typeof v === 'string' && v;
+  if (!raw || !['id', 'top', 'bottom', 'shoes'].every((k) => text(raw[k]))
+    || !has(OCCASIONS, raw.occasion) || !Number.isFinite(raw.createdAt)) {
+    throw new Error('Invalid saved outfit');
+  }
+  const { id, top, bottom, shoes, occasion, createdAt } = raw;
+  return { id, top, bottom, shoes, occasion, createdAt };
+}
