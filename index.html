@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16171a">
+<title>Wardrobe</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Wardrobe</h1>
+  <button id="backupBtn" type="button">Backup</button>
+</header>
+
+<main>
+  <div id="typeFilters" class="chips" aria-label="Filter by type"></div>
+  <div id="colourFilters" class="chips" aria-label="Filter by colour"></div>
+  <p id="count" class="muted"></p>
+  <div id="grid" class="grid"></div>
+</main>
+
+<button id="addBtn" class="fab" type="button">Add item</button>
+<p id="toast" role="status" hidden></p>
+
+<dialog id="editor">
+  <form id="form">
+    <div class="bar">
+      <button type="button" data-close>Cancel</button>
+      <h2 id="editorTitle">Add item</h2>
+      <button type="submit" class="primary">Save</button>
+    </div>
+
+    <label class="photo">
+      <input id="photoInput" type="file" accept="image/*" hidden>
+      <span>Take or choose photo</span>
+    </label>
+    <canvas id="preview" hidden></canvas>
+
+    <fieldset>
+      <legend>Type</legend>
+      <div id="typeField" class="chips wrap"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Colour</legend>
+      <p id="pickHint" class="muted" hidden>Tap the photo to set the selected colour.</p>
+      <div class="colourRow">
+        <label><input type="radio" name="target" value="color" checked> Main</label>
+        <input id="color" type="color" value="#808080" aria-label="Main colour">
+        <select id="family" aria-label="Main colour group"></select>
+      </div>
+      <label class="check"><input id="hasColor2" type="checkbox"> Has a second colour</label>
+      <div id="color2Row" class="colourRow" hidden>
+        <label><input type="radio" name="target" value="color2"> Second</label>
+        <input id="color2" type="color" value="#ffffff" aria-label="Second colour">
+        <select id="family2" aria-label="Second colour group"></select>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Occasions</legend>
+      <div id="occasionField" class="chips wrap"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Warmth</legend>
+      <div id="warmthField" class="chips wrap"></div>
+    </fieldset>
+
+    <label>Pattern
+      <select id="pattern"><option value="plain">Plain</option><option value="patterned">Patterned</option></select>
+    </label>
+    <label>Name (optional)
+      <input id="name" type="text" maxlength="60" autocomplete="off">
+    </label>
+    <label class="check"><input id="available" type="checkbox" checked> Available (untick if in the wash)</label>
+
+    <p id="formError" class="error" role="alert"></p>
+    <button type="submit" value="another" class="wide">Save and add another</button>
+    <button type="button" id="deleteBtn" class="wide danger" hidden>Delete item</button>
+  </form>
+</dialog>
+
+<dialog id="backup">
+  <div class="bar">
+    <button type="button" data-close>Close</button>
+    <h2>Backup</h2>
+  </div>
+  <p id="lastBackup" class="muted"></p>
+  <button type="button" id="exportBtn" class="wide primary">Export backup</button>
+  <label class="wide button">Import backup
+    <input id="importInput" type="file" accept=".json,application/json" hidden>
+  </label>
+  <p class="muted">Import adds missing items and updates older ones. It never deletes anything.</p>
+  <p id="backupError" class="error" role="alert"></p>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
