@@ -1,4 +1,4 @@
-import { TYPES, OCCASIONS, WARMTH, FAMILIES, label, guessFamily, displayName, validateItem } from './model.js';
+import { TYPES, STYLES, OCCASIONS, WARMTH, FAMILIES, hasWarmth, impliedPattern, label, guessFamily, displayName, validateItem } from './model.js';
 import { allItems, saveItem, saveItems, deleteItem } from './db.js';
 import { makeBackup, readBackup, newerThan } from './backup.js';
 
@@ -31,12 +31,17 @@ function chip(text, pressed, onClick, swatch) {
   return b;
 }
 
-let toastTimer;
-function toast(text) {
-  $('toast').textContent = text;
-  $('toast').hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2500);
+let flashTimer;
+function flash(text) {
+  const node = $('flash');
+  // An open dialog covers the page, so the message has to live inside it.
+  (document.querySelector('dialog[open]') ?? document.body).append(node);
+  node.hidden = true;
+  void node.offsetWidth; // restarts the animation on back-to-back saves
+  node.textContent = `\u2713 ${text}`;
+  node.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { node.hidden = true; }, 1400);
 }
 
 // ---------- Wardrobe ----------
@@ -82,7 +87,7 @@ function render() {
 
 function blankItem(previous) {
   return {
-    id: null, name: '', type: previous?.type ?? 'top', color: '#808080', family: 'grey',
+    id: null, name: '', type: previous?.type ?? 'top', style: previous?.style ?? null, color: '#808080', family: 'grey',
     color2: null, family2: null, pattern: 'plain', occasions: [...(previous?.occasions ?? ['casual'])],
     warmth: previous?.warmth ?? 1, available: true, photo: '',
   };
@@ -93,12 +98,36 @@ function renderChoices() {
     $(target).replaceChildren(...Object.entries(options).map(([value, text]) =>
       chip(text, isOn(value), () => { choose(value); renderChoices(); })));
   };
-  group('typeField', TYPES, (v) => draft.type === v, (v) => { draft.type = v; });
+  group('typeField', TYPES, (v) => draft.type === v, (v) => {
+    if (draft.type === v) return;
+    draft.type = v;
+    draft.style = null;
+    draft.warmth ??= 1;
+    selectTarget(defaultTarget());
+  });
+  group('styleField', STYLES[draft.type], (v) => draft.style === v, (v) => { draft.style = v; });
+  $('warmthSet').hidden = !hasWarmth(draft.type);
+  $('patternRow').hidden = impliedPattern(draft.type, draft.style) !== null;
   group('occasionField', OCCASIONS, (v) => draft.occasions.includes(v), (v) => {
     draft.occasions = draft.occasions.includes(v)
       ? draft.occasions.filter((o) => o !== v) : [...draft.occasions, v];
   });
   group('warmthField', WARMTH, (v) => draft.warmth === Number(v), (v) => { draft.warmth = Number(v); });
+}
+
+// Most tops have an accent, so a tap on a new top's photo sets that.
+// The main colour is already guessed from the photo.
+const defaultTarget = () => (!draft.id && draft.type === 'top' ? 'color2' : 'color');
+const target = () => document.querySelector('input[name=target]:checked').value;
+
+function showHint() {
+  $('pickHint').textContent = `Tap the photo to set the ${target() === 'color' ? 'main' : 'accent'} colour.`;
+  $('color2').closest('.colourRow').classList.toggle('unset', !$('family2').value);
+}
+
+function selectTarget(value) {
+  document.querySelector(`input[name=target][value=${value}]`).checked = true;
+  showHint();
 }
 
 function openEditor(item, previous) {
@@ -113,11 +142,9 @@ function openEditor(item, previous) {
   $('available').checked = draft.available;
   $('color').value = draft.color;
   $('family').value = draft.family;
-  $('hasColor2').checked = draft.color2 !== null;
-  $('color2Row').hidden = draft.color2 === null;
   $('color2').value = draft.color2 ?? '#ffffff';
-  $('family2').value = draft.family2 ?? 'white';
-  document.querySelector('input[name=target][value=color]').checked = true;
+  $('family2').value = draft.family2 ?? '';
+  selectTarget(defaultTarget());
   renderChoices();
   showPreview(draft.photo).catch(() => { $('formError').textContent = 'Could not show the saved photo.'; });
   if (!$('editor').open) $('editor').showModal();
@@ -168,13 +195,14 @@ function setColour(key, hex) {
   const familyKey = key === 'color' ? 'family' : 'family2';
   $(key).value = hex;
   $(familyKey).value = guessFamily(hex);
+  showHint();
 }
 
 $('photoInput').onchange = async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   const job = ++photoJob;
-  const target = draft;
+  const current = draft;
   const url = URL.createObjectURL(file);
   busy = true;
   $('formError').textContent = '';
@@ -189,8 +217,8 @@ $('photoInput').onchange = async (event) => {
     ctx.fillStyle = '#fff'; // transparent PNGs would otherwise turn black as JPEG
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    target.photo = canvas.toDataURL('image/jpeg', 0.8);
-    await showPreview(target.photo);
+    current.photo = canvas.toDataURL('image/jpeg', 0.8);
+    await showPreview(current.photo);
     if (job !== photoJob) return;
     const p = $('preview');
     setColour('color', sampleColour(p.width / 2, p.height / 2, Math.round(Math.min(p.width, p.height) * 0.1)));
@@ -207,16 +235,13 @@ $('preview').onclick = (event) => {
   const box = canvas.getBoundingClientRect();
   const x = (event.clientX - box.left) * (canvas.width / box.width);
   const y = (event.clientY - box.top) * (canvas.height / box.height);
-  setColour(document.querySelector('input[name=target]:checked').value, sampleColour(x, y, 6));
+  setColour(target(), sampleColour(x, y, 6));
 };
 
 $('color').oninput = () => setColour('color', $('color').value);
 $('color2').oninput = () => setColour('color2', $('color2').value);
-$('hasColor2').onchange = () => {
-  const on = $('hasColor2').checked;
-  $('color2Row').hidden = !on;
-  document.querySelector(`input[name=target][value=${on ? 'color2' : 'color'}]`).checked = true;
-};
+$('family2').onchange = showHint;
+document.querySelectorAll('input[name=target]').forEach((r) => { r.onchange = showHint; });
 
 let saving = false;
 $('form').onsubmit = async (event) => {
@@ -224,8 +249,10 @@ $('form').onsubmit = async (event) => {
   if (saving) return;
   if (busy) { $('formError').textContent = 'Still processing the photo.'; return; }
   if (!draft.occasions.length) { $('formError').textContent = 'Pick at least one occasion.'; return; }
+  if (!draft.style) { $('formError').textContent = 'Pick a style.'; return; }
   const another = event.submitter?.value === 'another';
-  const second = $('hasColor2').checked;
+  const second = $('family2').value !== '';
+  const adding = !draft.id;
   const now = Date.now();
   saving = true;
   try {
@@ -240,13 +267,8 @@ $('form').onsubmit = async (event) => {
     await saveItem(item);
     items = [...items.filter((i) => i.id !== item.id), item];
     render();
-    toast('Saved');
-    if (another) {
-      openEditor(null, item);
-      $('editorTitle').textContent = 'Saved. Add next'; // the toast sits behind the dialog
-    } else {
-      $('editor').close();
-    }
+    if (another) openEditor(null, item); else $('editor').close();
+    flash(adding ? 'Item added' : 'Changes saved');
   } catch (error) {
     $('formError').textContent = `Not saved. ${error?.message ?? 'Storage may be full.'}`;
   } finally {
@@ -311,7 +333,7 @@ $('importInput').onchange = async (event) => {
     items = await allItems();
     render();
     $('backup').close();
-    toast(`Imported ${changes.length} item${changes.length === 1 ? '' : 's'}`);
+    flash(`Imported ${changes.length} item${changes.length === 1 ? '' : 's'}`);
   } catch (error) {
     $('backupError').textContent = error?.message ?? 'Import failed.';
   } finally {
@@ -321,6 +343,7 @@ $('importInput').onchange = async (event) => {
 
 // ---------- Start ----------
 
+$('family2').append(el('option', { value: '', textContent: 'None' }));
 for (const select of [$('family'), $('family2')]) {
   select.append(...Object.keys(FAMILIES).map((f) => el('option', { value: f, textContent: label(f) })));
 }

@@ -1,5 +1,5 @@
 // Network first, so updates show up straight away. The cache is the offline fallback.
-const CACHE = 'wardrobe-v1';
+const CACHE = 'wardrobe-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'model.js', 'db.js', 'backup.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 

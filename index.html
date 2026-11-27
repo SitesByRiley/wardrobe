@@ -24,7 +24,7 @@
 </main>
 
 <button id="addBtn" class="fab" type="button">Add item</button>
-<p id="toast" role="status" hidden></p>
+<div id="flash" role="status" hidden></div>
 
 <dialog id="editor">
   <form id="form">
@@ -46,18 +46,22 @@
     </fieldset>
 
     <fieldset>
+      <legend>Style</legend>
+      <div id="styleField" class="chips wrap"></div>
+    </fieldset>
+
+    <fieldset>
       <legend>Colour</legend>
-      <p id="pickHint" class="muted" hidden>Tap the photo to set the selected colour.</p>
+      <p id="pickHint" class="muted" hidden></p>
       <div class="colourRow">
         <label><input type="radio" name="target" value="color" checked> Main</label>
         <input id="color" type="color" value="#808080" aria-label="Main colour">
         <select id="family" aria-label="Main colour group"></select>
       </div>
-      <label class="check"><input id="hasColor2" type="checkbox"> Has a second colour</label>
-      <div id="color2Row" class="colourRow" hidden>
-        <label><input type="radio" name="target" value="color2"> Second</label>
-        <input id="color2" type="color" value="#ffffff" aria-label="Second colour">
-        <select id="family2" aria-label="Second colour group"></select>
+      <div class="colourRow">
+        <label><input type="radio" name="target" value="color2"> Accent</label>
+        <input id="color2" type="color" value="#ffffff" aria-label="Accent colour">
+        <select id="family2" aria-label="Accent colour group"></select>
       </div>
     </fieldset>
 
@@ -66,12 +70,12 @@
       <div id="occasionField" class="chips wrap"></div>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="warmthSet">
       <legend>Warmth</legend>
       <div id="warmthField" class="chips wrap"></div>
     </fieldset>
 
-    <label>Pattern
+    <label id="patternRow">Pattern
       <select id="pattern"><option value="plain">Plain</option><option value="patterned">Patterned</option></select>
     </label>
     <label>Name (optional)

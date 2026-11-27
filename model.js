@@ -8,6 +8,25 @@ export const FAMILIES = {
   green: '#3e8e52', teal: '#238b8b', blue: '#2f6fd0', purple: '#7b4fb0', pink: '#df6fa0',
 };
 
+export const STYLES = {
+  top: { plain: 'Plain', polo: 'Polo', graphic: 'Graphic', buttonup: 'Button-up', singlet: 'Singlet' },
+  bottom: { pants: 'Long pants', jeans: 'Jeans', trackies: 'Trackies', shorts: 'Shorts' },
+  shoes: { sneakers: 'Sneakers', boots: 'Boots', dress: 'Dress shoes', sport: 'Sports shoes', slides: 'Slides or thongs' },
+  outer: { hoodie: 'Hoodie', jumper: 'Jumper', jacket: 'Jacket' },
+  accessory: { hat: 'Hat', belt: 'Belt', jewellery: 'Jewellery', bag: 'Bag', other: 'Other' },
+};
+const NOUNS = {
+  top: { plain: 'tee', graphic: 'graphic tee', buttonup: 'button-up' },
+  bottom: { pants: 'pants' },
+  shoes: { dress: 'dress shoes', sport: 'sports shoes', slides: 'slides' },
+  accessory: { other: 'accessory' },
+};
+
+export const hasWarmth = (type) => type !== 'shoes';
+// Plain and graphic tops already say whether they're patterned.
+export const impliedPattern = (type, style) =>
+  type !== 'top' ? null : style === 'plain' ? 'plain' : style === 'graphic' ? 'patterned' : null;
+
 export const label = (family) => family[0].toUpperCase() + family.slice(1);
 
 export function hexToHsl(hex) {
@@ -39,7 +58,13 @@ export function guessFamily(hex) {
   return 'pink';
 }
 
-export const displayName = (item) => item.name || `${label(item.family)} ${TYPES[item.type].toLowerCase()}`;
+export function displayName(item) {
+  if (item.name) return item.name;
+  const noun = item.style
+    ? NOUNS[item.type]?.[item.style] ?? STYLES[item.type][item.style].toLowerCase()
+    : TYPES[item.type].toLowerCase();
+  return `${label(item.family)} ${noun}`;
+}
 
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const has = (obj, key) => Object.hasOwn(obj, key);
@@ -55,14 +80,18 @@ export function validateItem(raw) {
   if (second && (!isHex(raw.color2) || !has(FAMILIES, raw.family2))) fail('second colour');
   if (!['plain', 'patterned'].includes(raw.pattern)) fail('pattern');
   if (!Array.isArray(raw.occasions) || !raw.occasions.length || !raw.occasions.every((o) => has(OCCASIONS, o))) fail('occasions');
-  if (!has(WARMTH, raw.warmth)) fail('warmth');
+  if (hasWarmth(raw.type) && !has(WARMTH, raw.warmth)) fail('warmth');
+  // Optional so items saved before styles existed still load and import.
+  const style = raw.style ?? null;
+  if (style !== null && !has(STYLES[raw.type], style)) fail('style');
   if (typeof raw.photo !== 'string' || (raw.photo && !raw.photo.startsWith('data:image/'))) fail('photo');
   if (!Number.isFinite(raw.createdAt) || !Number.isFinite(raw.updatedAt)) fail('dates');
   return {
-    id: raw.id, name: String(raw.name ?? '').trim().slice(0, 60), type: raw.type,
+    id: raw.id, name: String(raw.name ?? '').trim().slice(0, 60), type: raw.type, style,
     color: raw.color, family: raw.family,
     color2: second ? raw.color2 : null, family2: second ? raw.family2 : null,
-    pattern: raw.pattern, occasions: [...new Set(raw.occasions)], warmth: Number(raw.warmth),
+    pattern: impliedPattern(raw.type, style) ?? raw.pattern, occasions: [...new Set(raw.occasions)],
+    warmth: hasWarmth(raw.type) ? Number(raw.warmth) : null,
     available: raw.available !== false, photo: raw.photo,
     createdAt: raw.createdAt, updatedAt: raw.updatedAt,
   };
